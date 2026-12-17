@@ -5,3 +5,6 @@ data/*
 # Ausnahme: von Hand gepflegt, geht mit den Daten nach gh-pages. Die App
 # liest daraus die AWIN-Kennungen (lib/partner_kennung.dart im App-Repo).
 !data/partner.json
+
+# Wrangler-Zwischendateien
+.wrangler/
