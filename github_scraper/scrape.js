@@ -73,6 +73,10 @@ watchdog.unref(); // darf den regulären Programmablauf nicht offenhalten
 // Beginn des heutigen Tages — heute stattfindende Konzerte bleiben erhalten.
 const TAGESBEGINN = new Date(new Date().setHours(0, 0, 0, 0));
 
+// aus: true = seit 17.12.2026 nicht mehr abgefragt, bis es einen Vertrag gibt
+// (Rat des Juristen). Damit die Beta-Versionen weiter deutsche und Schweizer
+// Konzerte zeigen, wird der letzte Stand ohne vergangene Konzerte erneut
+// veröffentlicht. "Neu angekündigt" bleibt leer, es kommt ja nichts dazu.
 const QUELLEN = [
   {
     key: 'eventim_de',
@@ -80,6 +84,7 @@ const QUELLEN = [
     quelle: 'Eventim',
     countryCode: 'DE',
     referer: 'https://www.eventim.de/',
+    aus: true,
   },
   {
     key: 'oeticket_at',
@@ -99,6 +104,7 @@ const QUELLEN = [
     countryCode: 'CH',
     referer: 'https://www.ticketcorner.ch/',
     kategorie: 'Musik',
+    aus: true,
   },
 ];
 
@@ -718,6 +724,18 @@ const NEU_HORIZONT_MONATE = 12;
 // Der Tab „Bald verfügbar" zeigt damit auch eine Woche statt sechs Stunden.
 const NEU_FENSTER_TAGE = 7;
 
+/// Letzter veröffentlichter Stand einer Datei, null wenn es sie nicht gibt.
+///
+/// Andere Fehler werfen absichtlich: Der Lauf bricht dann vor dem
+/// Veröffentlichen ab und die alten Daten bleiben online. Sonst würde
+/// force_orphan die Datei entfernen, und sie wäre für immer weg.
+async function ladeVeroeffentlicht(datei) {
+  const res = await fetch(`${PAGES_URL}/${datei}`, { signal: AbortSignal.timeout(20000) });
+  if (res.status === 404) return null;
+  if (!res.ok) throw new Error(`${datei}: HTTP ${res.status}`);
+  return res.json();
+}
+
 /// Lädt die Liste des letzten Laufs, um sie fortzuschreiben.
 async function ladeLetzteNeue(key) {
   if (!PAGES_URL) return [];
@@ -799,6 +817,16 @@ async function main() {
   // Für lokale Tests: NUR_QUELLE=ticketcorner_ch node scrape.js
   const nur = process.env.NUR_QUELLE;
   for (const quelle of QUELLEN.filter((q) => !nur || q.key === nur)) {
+    if (quelle.aus) {
+      if (PAGES_URL) {
+        for (const v of ['', '_full', '_highlights']) {
+          const alt = await ladeVeroeffentlicht(`${quelle.key}${v}.json`);
+          if (alt) schreibe(`${quelle.key}${v}.json`, alt.filter((k) => new Date(k.datum) >= TAGESBEGINN));
+        }
+      }
+      schreibe(`${quelle.key}_ticketalarm.json`, []);
+      continue;
+    }
     const { konzerte, fehler } = await holeQuelle(quelle);
     gesamtFehler += fehler;
 

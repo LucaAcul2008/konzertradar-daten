@@ -74,13 +74,12 @@ jobs:
       - name: Ergebnis prüfen
         run: |
           set -e
-          test -s data/eventim_de.json
           test -s data/oeticket_at.json
           node -e "
-            const de = require('./data/eventim_de.json');
+            // Deutschland und die Schweiz sind seit 17.12.2026 abgeschaltet.
             const at = require('./data/oeticket_at.json');
-            console.log('DE:', de.length, '| AT:', at.length);
-            if (de.length < 1000 || at.length < 300) {
+            console.log('AT:', at.length);
+            if (at.length < 300) {
               console.error('Zu wenige Konzerte — Scraping vermutlich defekt');
               process.exit(1);
             }
