@@ -1,0 +1,9 @@
+# Cloudflare Worker für die App-Daten. Bereitstellen mit `npx wrangler deploy`
+# in diesem Ordner. Der Schlüssel ist ein Secret: `npx wrangler secret put SCHLUESSEL`.
+name = "konzertradar-daten"
+main = "index.js"
+compatibility_date = "2026-12-01"
+workers_dev = true
+
+[vars]
+UPSTREAM = "https://lucaacul2008.github.io/konzertradar-daten"
