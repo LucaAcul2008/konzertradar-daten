@@ -121,6 +121,10 @@ const ZUSATZPAKET = new RegExp(
   'i'
 );
 
+// Bezeichnungen, die allein kein Künstler sind. "Schlager & Spaß mit Andy Borg"
+// wurde zu "Schlager" gekürzt und traf die Band "Schläger!" (01.01.2027).
+const NUR_GATTUNG = /^(konzert|open.?air|festival|gala|show|party|schlager)$/i;
+
 /**
  * Schneidet aus dem Veranstaltungstitel den mutmaßlichen Künstlernamen.
  *
@@ -154,7 +158,7 @@ function kandidat(roh) {
     .trim();
 
   if (!name || name.length < 2) return null;
-  if (/^(konzert|open.?air|festival|gala|show|party)$/i.test(name)) return null;
+  if (NUR_GATTUNG.test(name)) return null;
   return name;
 }
 
@@ -172,13 +176,15 @@ function kandidat(roh) {
  */
 function alternativen(name) {
   const teile = name.split(/\s+(?:&|und)\s+/i);
-  if (teile.length < 2) return [];
   const raus = [];
+  // "Nockis Live" sind die Nockis. Nur als Ausweichname: "Wanted LIVE" heisst so.
+  const ohneLive = name.replace(/\s+live$/i, '');
+  if (ohneLive !== name) raus.push(ohneLive);
   for (let i = teile.length - 1; i >= 1; i--) {
     const kurz = teile.slice(0, i).join(' & ').trim();
     if (kurz.length >= 2 && kurz !== name) raus.push(kurz);
   }
-  return raus.slice(0, 3);
+  return raus.filter((n) => !NUR_GATTUNG.test(n)).slice(0, 3);
 }
 
 /**
@@ -453,6 +459,13 @@ async function spotifyAusMusicbrainz(mbid) {
 
 let cache = {};
 
+// Namen, die weder Wikidata noch MusicBrainz unter dieser Schreibweise kennen.
+// Die Nockis stehen dort nur als "Nockalm Quintett". Der Konzerttitel zählt,
+// weil die App gemerkte Namen damit vergleicht.
+const VON_HAND = {
+  nockis: { name: 'Nockis', land: 'AT', quelle: 'hand' },
+};
+
 /// Wann Wikidata einen Namen zuletzt nicht kannte (Schlüssel -> Zeitstempel).
 ///
 /// Bewusst eine eigene Datei: Im Künstler-Cache stehen Ergebnisse, hier nur
@@ -517,6 +530,7 @@ async function main() {
   const schluss = Date.now() + MAX_MINUTEN * 60 * 1000;
 
   ladeCache();
+  for (const [s, e] of Object.entries(VON_HAND)) cache[s] = cache[s] || e;
 
   // Rohtitel einsammeln, dabei je Künstler ein Bild und die Konzertzahl merken
   const roh = new Map(); // kandidat -> { anzahl, bild }
@@ -946,4 +960,6 @@ async function main() {
   );
 }
 
-main();
+if (require.main === module) main();
+
+module.exports = { kandidat, alternativen };
